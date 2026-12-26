@@ -15,7 +15,7 @@ use Throwable;
 use Ticket\Entity\Ticket;
 use Ticket\Service\TicketService;
 
-use function gmdate;
+use function intdiv;
 use function sprintf;
 use function strtolower;
 
@@ -166,16 +166,17 @@ class Notifications extends Command
                     $wasSent = $this->ticketService->sendNotificationEmail($ticket, $target, $targetType);
 
                     if ($wasSent) {
+                        $dueIn = self::formatCountdown($seconds);
                         $output->writeln(sprintf(
                             '<info>Sent notification for ticket #%s (due in %s)</info>',
                             $ticket->getId(),
-                            gmdate('H:i:s', $seconds)
+                            $dueIn
                         ));
 
                         $successCount++;
                         $this->logger->info('Due ticket notification sent', [
                             'ticket_id' => $ticket->getId(),
-                            'due_in'    => gmdate('H:i:s', $seconds),
+                            'due_in'    => $dueIn,
                         ]);
                     } else {
                         $output->writeln(sprintf(
@@ -210,6 +211,18 @@ class Notifications extends Command
         }
 
         return ['success' => $successCount, 'skipped' => $skippedCount, 'failed' => $failCount];
+    }
+
+    private static function formatCountdown(int $seconds): string
+    {
+        $minutes = intdiv($seconds, Carbon::SECONDS_PER_MINUTE);
+
+        return sprintf(
+            '%02d:%02d:%02d',
+            intdiv($minutes, Carbon::MINUTES_PER_HOUR),
+            $minutes % Carbon::MINUTES_PER_HOUR,
+            $seconds % Carbon::SECONDS_PER_MINUTE
+        );
     }
 
     /**

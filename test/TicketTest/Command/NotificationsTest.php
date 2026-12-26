@@ -7,7 +7,9 @@ namespace TicketTest\Command;
 use Carbon\Carbon;
 use Doctrine\ORM\EntityManagerInterface;
 use MailService\Service\MailService;
+use Monolog\Handler\TestHandler;
 use Monolog\Logger;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Ticket\Command\Notifications;
@@ -17,9 +19,21 @@ use Ticket\Service\TicketService;
 
 final class NotificationsTest extends TestCase
 {
-    public function testSentReminderShowsWholeSecondsUntilTheDeadline(): void
+    public static function countdowns(): array
     {
-        $ticket = (new Ticket())->setId(42)->setDueDate(Carbon::parse('2026-07-01 12:30:00 UTC'));
+        return [
+            'fractional second' => ['2026-07-03 11:30:00.500000', '00:29:59'],
+            'within two hours'  => ['2026-07-03 10:57:57', '01:02:03'],
+            'one day'           => ['2026-07-02 12:00:00', '24:00:00'],
+            'over one day'      => ['2026-07-02 11:00:00', '25:00:00'],
+            'two days'          => ['2026-07-01 12:00:00', '48:00:00'],
+        ];
+    }
+
+    #[DataProvider('countdowns')]
+    public function testSentReminderShowsFullCountdownInConsoleAndLog(string $now, string $expected): void
+    {
+        $ticket = (new Ticket())->setId(42)->setDueDate(Carbon::parse('2026-07-03 12:00:00 UTC'));
 
         $repository = $this->createStub(TicketRepository::class);
         $repository->method('findOverdueTickets')->willReturn([]);
@@ -32,15 +46,20 @@ final class NotificationsTest extends TestCase
         $mail = $this->createStub(MailService::class);
         $mail->method('isEnabled')->willReturn(true);
 
-        $tester = new CommandTester(new Notifications($service, $mail, $this->createStub(Logger::class)));
-        Carbon::setTestNow(Carbon::parse('2026-07-01 12:00:00.500000 UTC'));
+        $log    = new TestHandler();
+        $tester = new CommandTester(new Notifications($service, $mail, new Logger('test', [$log])));
+        Carbon::setTestNow(Carbon::parse($now, 'UTC'));
         try {
-            $tester->execute(['target' => '1', 'period' => 'hours']);
+            $tester->execute(['target' => '48', 'period' => 'hours']);
         } finally {
             Carbon::setTestNow();
         }
 
         $tester->assertCommandIsSuccessful();
-        self::assertStringContainsString('Sent notification for ticket #42 (due in 00:29:59)', $tester->getDisplay());
+        self::assertStringContainsString("Sent notification for ticket #42 (due in $expected)", $tester->getDisplay());
+        self::assertTrue($log->hasInfo([
+            'message' => 'Due ticket notification sent',
+            'context' => ['ticket_id' => 42, 'due_in' => $expected],
+        ]));
     }
 }
