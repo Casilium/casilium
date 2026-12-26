@@ -168,9 +168,9 @@ class Notifications extends Command
                     if ($wasSent) {
                         $dueIn = self::formatCountdown($seconds);
                         $output->writeln(sprintf(
-                            '<info>Sent notification for ticket #%s (due in %s)</info>',
+                            '<info>Sent notification for ticket #%s (%s)</info>',
                             $ticket->getId(),
-                            $dueIn
+                            $seconds === 0 ? 'due now' : "due in $dueIn"
                         ));
 
                         $successCount++;
