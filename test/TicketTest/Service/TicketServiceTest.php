@@ -404,37 +404,45 @@ class TicketServiceTest extends TestCase
         $this->ticketService->save($data);
     }
 
-    public function testSaveNewTicketCreatesTicketWithDefaults(): void
+    public static function contactNotificationChoices(): array
+    {
+        return [
+            'incoming email' => [['source' => Ticket::SOURCE_EMAIL], true],
+            'checked'        => [['source' => Ticket::SOURCE_PHONE, 'notify_contact' => '1'], true],
+            'unchecked'      => [['source' => Ticket::SOURCE_PHONE, 'notify_contact' => '0'], false],
+        ];
+    }
+
+    #[DataProvider('contactNotificationChoices')]
+    public function testNewTicketEventIncludesContactNotificationChoice(array $options, bool $notifyContact): void
     {
         $data = [
             'short_description' => 'Test ticket',
             'long_description'  => 'Detailed description',
             'impact'            => Ticket::IMPACT_HIGH,
             'urgency'           => Ticket::URGENCY_HIGH,
-            'source'            => Ticket::SOURCE_EMAIL,
             'queue_id'          => 1,
             'organisation_id'   => 2,
             'contact_id'        => 3,
-            'type_id'           => 4,
+            'type_id'           => Type::TYPE_REQUEST,
+            ...$options,
         ];
 
-        // Mock all the dependencies
         $priority = $this->createMock(Priority::class);
-        $priority->method('getId')->willReturn(2); // impact + urgency
+        $priority->method('getId')->willReturn(2);
 
         $queue        = $this->createMock(Queue::class);
         $organisation = $this->createMock(Organisation::class);
         $organisation->method('hasSla')->willReturn(false);
 
         $contact = $this->createMock(Contact::class);
-        $type    = $this->createMock(Type::class);
+        $type    = (new Type())->setId(Type::TYPE_REQUEST);
         $status  = $this->createMock(Status::class);
 
         $priorityRepo = $this->prophesize(EntityRepository::class);
         $statusRepo   = $this->prophesize(EntityRepository::class);
         $ticketRepo   = $this->prophesize(TicketRepository::class);
 
-        // Setup entity manager mocks
         $this->entityManager->getRepository(Priority::class)
             ->willReturn($priorityRepo->reveal());
         $this->entityManager->getRepository(Status::class)
@@ -442,24 +450,24 @@ class TicketServiceTest extends TestCase
         $this->entityManager->getRepository(Ticket::class)
             ->willReturn($ticketRepo->reveal());
 
-        // Setup repository returns
-        $priorityRepo->find(2)->willReturn($priority); // impact + urgency = 2
+        $priorityRepo->find(2)->willReturn($priority);
         $statusRepo->find(1)->willReturn($status);
 
-        // Setup service returns
         $this->queueManager->findQueueById(1)->willReturn($queue);
         $this->organisationManager->findOrganisationById(2)->willReturn($organisation);
         $this->contactService->findContactById(3)->willReturn($contact);
         $typeRepo = $this->prophesize(EntityRepository::class);
         $this->entityManager->getRepository(Type::class)->willReturn($typeRepo->reveal());
-        $typeRepo->find(4)->willReturn($type);
+        $typeRepo->find(Type::TYPE_REQUEST)->willReturn($type);
 
         $savedTicket = $this->createMock(Ticket::class);
         $savedTicket->method('getId')->willReturn(999);
         $ticketRepo->save(Argument::type(Ticket::class))->willReturn($savedTicket);
 
-        $this->eventManager->trigger('ticket.created', $this->ticketService, ['id' => 999])
-            ->shouldBeCalled();
+        $this->eventManager->trigger('ticket.created', $this->ticketService, [
+            'id'             => 999,
+            'notify_contact' => $notifyContact,
+        ])->shouldBeCalledOnce();
 
         $result = $this->ticketService->save($data);
 

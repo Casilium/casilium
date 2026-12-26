@@ -307,9 +307,11 @@ class TicketService
 
         $ticket = $this->entityManager->getRepository(Ticket::class)->save($ticket);
 
-        // editing comes through here too, and only a new ticket was created
         if ($id === 0) {
-            $this->eventManager->trigger('ticket.created', $this, ['id' => $ticket->getId()]);
+            $this->eventManager->trigger('ticket.created', $this, [
+                'id'             => $ticket->getId(),
+                'notify_contact' => (bool) ($data['notify_contact'] ?? true),
+            ]);
         }
 
         return $ticket;

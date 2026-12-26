@@ -52,6 +52,7 @@ class CreateTicketHandler implements RequestHandlerInterface
         $agentId = $user->getId();
 
         $form = new TicketForm();
+        $form->addNotifyContactCheckbox();
 
         if ($ticketId = $request->getAttribute('ticket_id')) {
             $ticket = $this->ticketService->getTicketByUuid($ticketId);

@@ -87,7 +87,7 @@ class TicketEventListener
             /** @var Ticket $ticket */
             $ticket = $this->entityManager->getRepository(Ticket::class)->find($ticketId);
 
-            if ($this->enabled) {
+            if ($this->enabled && $event->getParam('notify_contact', true)) {
                 $body = $this->mailService->prepareBody('ticket_mail::ticket_created', ['ticket' => $ticket]);
                 $this->mailService->send(
                     $ticket->getContact()->getWorkEmail(),

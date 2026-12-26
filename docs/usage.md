@@ -28,8 +28,9 @@
 24. Organisations -> select your organisation -> Create Ticket.
 25. Fill in Summary, Source, Type, Impact, Urgency, Due By (auto if SLA), and Description.
 26. Request user, Queue, and Site will auto-select if only one exists.
-27. Save the ticket and verify it appears in the ticket list.
-28. Resolved tickets are closed by the scheduled command `ticket:close-resolved` (see `docs/cron.md`).
+27. Untick **Notify contact by email** to skip the opening email. The box is ticked by default. Later replies use their own **Public** checkbox.
+28. Save the ticket and verify it appears in the ticket list.
+29. Resolved tickets are closed by the scheduled command `ticket:close-resolved` (see `docs/cron.md`).
 
 ## User Management (Quick Steps)
 

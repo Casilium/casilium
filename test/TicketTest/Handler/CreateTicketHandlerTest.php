@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace TicketTest\Handler;
 
+use DateTimeImmutable;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\ServerRequest;
+use Mezzio\Flash\FlashMessageMiddleware;
+use Mezzio\Flash\FlashMessagesInterface;
 use Mezzio\Helper\UrlHelper;
 use Mezzio\Template\TemplateRendererInterface;
 use Organisation\Entity\Organisation;
 use OrganisationContact\Entity\Contact;
 use OrganisationSite\Entity\SiteEntity;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Ramsey\Uuid\Uuid;
 use Ticket\Entity\Queue;
@@ -96,6 +100,7 @@ class CreateTicketHandlerTest extends TestCase
                 'ticket::create-ticket',
                 $this->callback(function ($data) use ($organisation) {
                     return isset($data['form']) && $data['form'] instanceof TicketForm &&
+                           $data['form']->get('notify_contact')->isChecked() &&
                            isset($data['org_id']) && $data['org_id'] === $organisation->getUuid();
                 })
             )
@@ -105,6 +110,43 @@ class CreateTicketHandlerTest extends TestCase
 
         $this->assertInstanceOf(HtmlResponse::class, $response);
         $this->assertEquals('<html>Create ticket form</html>', $response->getBody()->getContents());
+    }
+
+    public static function notifyContactValues(): array
+    {
+        return ['checked' => ['1'], 'unchecked' => ['0']];
+    }
+
+    #[DataProvider('notifyContactValues')]
+    public function testCreateTicketPassesTheEmailChoiceToTheService(string $notifyContact): void
+    {
+        $organisation = $this->createMockOrganisation(456, '11111111-1111-1111-1111-111111111111');
+        $this->ticketService->method('getOrganisationByUuid')->willReturn($organisation);
+        $this->ticketService->expects($this->once())->method('save')
+            ->with($this->callback(static fn(array $data): bool => $data['notify_contact'] === $notifyContact))
+            ->willReturn($this->createMockTicket(42));
+        $this->urlHelper->method('generate')->willReturn('/tickets');
+
+        $request = (new ServerRequest())
+            ->withMethod('POST')
+            ->withAttribute(IdentityInterface::class, $this->createMockUser(123))
+            ->withAttribute('org_id', $organisation->getUuid()->toString())
+            ->withAttribute(FlashMessageMiddleware::FLASH_ATTRIBUTE, $this->createStub(FlashMessagesInterface::class))
+            ->withParsedBody([
+                'contact_id'        => '1',
+                'site_id'           => '1',
+                'queue_id'          => '1',
+                'source'            => Ticket::SOURCE_PHONE,
+                'type_id'           => Type::TYPE_REQUEST,
+                'impact'            => Ticket::IMPACT_LOW,
+                'urgency'           => Ticket::URGENCY_LOW,
+                'short_description' => 'Printer offline',
+                'long_description'  => 'The reception printer is offline.',
+                'due_date'          => (new DateTimeImmutable('tomorrow'))->format(Ticket::DATE_FORMAT),
+                'notify_contact'    => $notifyContact,
+            ]);
+
+        self::assertSame(302, $this->handler->handle($request)->getStatusCode());
     }
 
     public function testHandlePostRequestCallsCorrectServiceMethods(): void
@@ -149,15 +191,15 @@ class CreateTicketHandlerTest extends TestCase
         $this->assertInstanceOf(HtmlResponse::class, $response);
     }
 
-    public function testHandlePostRequestWithInvalidDataRendersFormWithErrors(): void
+    public function testValidationErrorsLeaveNotifyContactUnchecked(): void
     {
         $user         = $this->createMockUser(123);
         $organisation = $this->createMockOrganisation(456, '11111111-1111-1111-1111-111111111111');
 
-        // Invalid data - empty required fields
         $postData = [
-            'subject'     => '',
-            'description' => '',
+            'short_description' => '',
+            'long_description'  => '',
+            'notify_contact'    => '0',
         ];
 
         $request = new ServerRequest();
@@ -171,13 +213,14 @@ class CreateTicketHandlerTest extends TestCase
         $this->ticketService->method('getContactsByOrganisationId')->willReturn([]);
         $this->ticketService->method('getQueues')->willReturn([]);
 
-        // save should not be called for invalid data
         $this->ticketService->expects($this->never())
             ->method('save');
 
         $this->renderer->expects($this->once())
             ->method('render')
-            ->with('ticket::create-ticket', $this->isType('array'))
+            ->with('ticket::create-ticket', $this->callback(
+                static fn(array $data): bool => ! $data['form']->get('notify_contact')->isChecked()
+            ))
             ->willReturn('<html>Form with errors</html>');
 
         $response = $this->handler->handle($request);

@@ -93,6 +93,13 @@
                 <?= $this->formElement($form->get('long_description')) ?>
                 <?= $this->formElementErrors($form->get('long_description')) ?>
             </div>
+            <?php if ($form->has('notify_contact')): ?>
+                <div class="form-group custom-control custom-checkbox">
+                    <?= $this->formCheckbox($form->get('notify_contact')) ?>
+                    <?= $this->formLabel($form->get('notify_contact')) ?>
+                    <?= $this->formElementErrors($form->get('notify_contact')) ?>
+                </div>
+            <?php endif; ?>
             <div class="form-group">
                 <?= $this->formHidden($form->get('id')); ?>
                 <?= $this->formHidden($form->get('agent_id')) ?>

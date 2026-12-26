@@ -132,6 +132,16 @@ class TicketForm extends Form implements InputFilterProviderInterface
         $this->add($element);
     }
 
+    public function addNotifyContactCheckbox(): void
+    {
+        $element = new Element\Checkbox('notify_contact');
+        $element->setLabel('Notify contact by email')
+            ->setAttributes(['id' => 'notify_contact', 'class' => 'custom-control-input'])
+            ->setLabelAttributes(['class' => 'custom-control-label'])
+            ->setChecked(true);
+        $this->add($element);
+    }
+
     public function getInputFilterSpecification(): array
     {
         return [
