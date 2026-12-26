@@ -587,6 +587,23 @@ class TicketRepositoryTest extends TestCase
         $this->assertEquals($expectedIds, $result);
     }
 
+    public function testResolutionWithoutSlaCountsWholeMinutesBeforeSubtractingTimeOnHold(): void
+    {
+        $ticket = (new Ticket())
+            ->setOrganisation(new Organisation())
+            ->setCreatedAt(Carbon::parse('2026-07-01 09:00:00 UTC'))
+            ->setResolveDate(Carbon::parse('2026-07-01 10:30:45 UTC'))
+            ->addHeldMinutes(30);
+
+        $this->queryBuilder->method('where')->willReturnSelf();
+        $this->queryBuilder->method('andWhere')->willReturnSelf();
+        $this->queryBuilder->method('setParameter')->willReturnSelf();
+        $this->queryBuilder->method('getQuery')->willReturn($this->query);
+        $this->query->method('getResult')->willReturn([$ticket]);
+
+        self::assertSame(1.0, $this->repository->findAverageResolutionTimeWithoutSla());
+    }
+
     public function testFindAgentStatsWithValidAgent(): void
     {
         $agentId     = 123;

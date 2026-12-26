@@ -266,6 +266,31 @@ class TicketServiceTest extends TestCase
         $this->assertSame($ticket, $result);
     }
 
+    public function testWaitingWithoutSlaExtendsTheDeadlineByWholeMinutesSinceTheLastReset(): void
+    {
+        $ticket = (new Ticket())
+            ->setId(42)
+            ->setWaitingDate(Carbon::parse('2026-07-01 09:00:00 UTC'))
+            ->setWaitingResetDate(Carbon::parse('2026-07-01 11:30:00 UTC'))
+            ->setDueDate(Carbon::parse('2026-07-01 15:00:00 UTC'));
+
+        $repository = $this->prophesize(TicketRepository::class);
+        $repository->findWaitingTicketsToUpdateById()->willReturn([42]);
+        $repository->find(42)->willReturn($ticket);
+        $this->entityManager->getRepository(Ticket::class)->willReturn($repository->reveal());
+        $this->entityManager->flush()->shouldBeCalledOnce();
+
+        Carbon::setTestNow(Carbon::parse('2026-07-01 12:00:45 UTC'));
+        try {
+            $updates = $this->ticketService->updateWaitingTickets();
+        } finally {
+            Carbon::setTestNow();
+        }
+
+        self::assertSame(30, $ticket->getHeldMinutes());
+        self::assertSame('2026-07-01 15:30:00', $updates[42]['now_due']);
+    }
+
     public function testEditingATicketDoesNotFireTheCreatedEvent(): void
     {
         $data = [

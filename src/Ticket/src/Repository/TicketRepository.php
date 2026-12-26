@@ -816,7 +816,7 @@ class TicketRepository extends EntityRepository implements TicketRepositoryInter
 
             $calculator = $this->businessHoursFor($ticket);
             $minutes    = $calculator === null
-                ? $createdAt->diffInMinutes($replied)
+                ? (int) $createdAt->diffInMinutes($replied, absolute: true)
                 : $calculator->diffInBusinessMinutes($createdAt, $replied);
 
             $hours[] = $minutes / 60;
@@ -857,7 +857,7 @@ class TicketRepository extends EntityRepository implements TicketRepositoryInter
 
             $calculator = $this->businessHoursFor($ticket);
             $minutes    = $calculator === null
-                ? $createdAt->diffInMinutes($resolved)
+                ? (int) $createdAt->diffInMinutes($resolved, absolute: true)
                 : $calculator->diffInBusinessMinutes($createdAt, $resolved);
 
             // time on hold is time the desk did not have the ticket

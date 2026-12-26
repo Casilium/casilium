@@ -868,7 +868,7 @@ class TicketService
                 $ticket->addHeldMinutes($elapsedMinutes);
             } else {
                 // no SLA means the clock runs around the clock
-                $elapsedMinutes = (int) $heldSince->diffInMinutes($now);
+                $elapsedMinutes = (int) $heldSince->diffInMinutes($now, absolute: true);
 
                 if ($elapsedMinutes === 0) {
                     continue;

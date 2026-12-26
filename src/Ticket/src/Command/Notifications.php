@@ -161,7 +161,7 @@ class Notifications extends Command
                     }
 
                     $now     = Carbon::now('UTC');
-                    $seconds = $now->diffInSeconds(Carbon::instance($dueDate));
+                    $seconds = (int) $now->diffInSeconds($dueDate, absolute: true);
 
                     $wasSent = $this->ticketService->sendNotificationEmail($ticket, $target, $targetType);
 
